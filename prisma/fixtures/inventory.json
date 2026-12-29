@@ -1,0 +1,32 @@
+{
+  "school": "Escola Modelo · Inventário",
+  "blocks": [
+    "A",
+    "B",
+    "C"
+  ],
+  "storageName": "Central de tecnologia",
+  "lab": "Laboratório de informática",
+  "groups": [
+    {
+      "name": "Chromebook",
+      "prefix": "CHR",
+      "capacities": [
+        40,
+        40,
+        40,
+        40
+      ],
+      "model": "Edu 11"
+    },
+    {
+      "name": "iPad",
+      "prefix": "IPD",
+      "capacities": [
+        29,
+        30
+      ],
+      "model": "Edu 10"
+    }
+  ]
+}

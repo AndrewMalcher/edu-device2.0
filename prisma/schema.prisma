@@ -1,0 +1,716 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  TEACHER
+  IT_OPERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+  BLOCKED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  ABSENT
+}
+
+enum DeviceStatus {
+  AVAILABLE
+  ACTIVE
+  MAINTENANCE
+  BLOCKED
+  RETIRED
+  LOST
+}
+
+enum Conservation {
+  NEW
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum ControlMode {
+  INDIVIDUAL
+  GROUPED
+  SPACE
+}
+
+enum MaintenanceStatus {
+  OPEN
+  SCHEDULED
+  IN_PROGRESS
+  WAITING_PARTS
+  COMPLETED
+  CANCELLED
+}
+
+enum MaintenanceKind {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+model Organization {
+  deviceincident         DeviceIncident[]
+  inventoryimportitem    InventoryImportItem[]
+  inventoryimport        InventoryImport[]
+  devicestatushistory    DeviceStatusHistory[]
+  devicemovement         DeviceMovement[]
+  reservablespace        ReservableSpace[]
+  shortName              String?
+  cnpj                   String?                  @unique
+  contactEmail           String?
+  phone                  String?
+  address                String?
+  logoUrl                String?
+  color                  String?
+  domains                OrganizationDomain[]
+  id                     String                   @id @default(cuid())
+  createdAt              DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime                 @updatedAt @db.Timestamptz(3)
+  name                   String
+  active                 Boolean                  @default(true)
+  organizationmembership OrganizationMembership[]
+  organizationsettings   OrganizationSettings?
+  resourcetype           ResourceType[]
+  devicecart             DeviceCart[]
+  device                 Device[]
+  building               Building[]
+  room                   Room[]
+  schedule               Schedule[]
+  closedday              ClosedDay[]
+  booking                Booking[]
+  bookingitem            BookingItem[]
+  checkout               Checkout[]
+  deviceusage            DeviceUsage[]
+  maintenance            Maintenance[]
+  notification           Notification[]
+  auditlog               AuditLog[]
+}
+
+model User {
+  googleId                   String?                  @unique
+  image                      String?
+  superAdmin                 Boolean                  @default(false)
+  lastLoginAt                DateTime?                @db.Timestamptz(3)
+  acceptedAt                 DateTime?                @db.Timestamptz(3)
+  theme                      String                   @default("system")
+  notifications              Boolean                  @default(true)
+  sessions                   AuthSession[]
+  events                     AuditLog[]
+  id                         String                   @id @default(cuid())
+  createdAt                  DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                 @updatedAt @db.Timestamptz(3)
+  email                      String                   @unique
+  name                       String
+  active                     Boolean                  @default(true)
+  organizationmembershipuser OrganizationMembership[] @relation("OrganizationMembershipuser")
+}
+
+model OrganizationMembership {
+  deviceincidentactor      DeviceIncident[]      @relation("DeviceIncidentactor")
+  inventoryimportactor     InventoryImport[]     @relation("InventoryImportactor")
+  devicestatushistoryactor DeviceStatusHistory[] @relation("DeviceStatusHistoryactor")
+  devicemovementactor      DeviceMovement[]      @relation("DeviceMovementactor")
+  maintenanceassignee      Maintenance[]         @relation("Maintenanceassignee")
+  id                       String                @id @default(cuid())
+  createdAt                DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime              @updatedAt @db.Timestamptz(3)
+  role                     Role
+  status                   MembershipStatus      @default(ACTIVE)
+  displayName              String?
+  lastLoginAt              DateTime?             @db.Timestamptz(3)
+  acceptedAt               DateTime?             @db.Timestamptz(3)
+  invitation               Invitation?
+  definition               RoleDefinition        @relation(fields: [role], references: [key], onUpdate: Restrict)
+  organizationId           String
+  organization             Organization          @relation(fields: [organizationId], references: [id])
+  userId                   String
+  user                     User                  @relation("OrganizationMembershipuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bookingteacher           Booking[]             @relation("Bookingteacher")
+  checkoutsender           Checkout[]            @relation("Checkoutsender")
+  checkoutreceiver         Checkout[]            @relation("Checkoutreceiver")
+  notificationrecipient    Notification[]        @relation("Notificationrecipient")
+  auditlogactor            AuditLog[]            @relation("AuditLogactor")
+
+  @@unique([organizationId, userId])
+  @@unique([organizationId, id])
+  @@index([organizationId, role, status])
+  @@index([userId])
+}
+
+model OrganizationSettings {
+  id                String       @id @default(cuid())
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
+  timezone          String
+  autoJoin          Boolean      @default(false)
+  advanceDays       Int
+  cancelMinutes     Int
+  simultaneousLimit Int
+  organizationId    String       @unique
+  organization      Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
+}
+
+model ResourceType {
+  reservablespacetype ReservableSpace[] @relation("ReservableSpacetype")
+  devicecarttype      DeviceCart[]      @relation("DeviceCarttype")
+  description         String?
+  icon                String            @default("Monitor")
+  color               String            @default("#2563eb")
+  mode                ControlMode       @default(INDIVIDUAL)
+  reservable          Boolean           @default(true)
+  active              Boolean           @default(true)
+  id                  String            @id @default(cuid())
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @db.Timestamptz(3)
+  name                String
+  organizationId      String
+  organization        Organization      @relation(fields: [organizationId], references: [id])
+  devicetype          Device[]          @relation("Devicetype")
+  bookingitemtype     BookingItem[]     @relation("BookingItemtype")
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+}
+
+model DeviceCart {
+  devicemovementtocart   DeviceMovement[] @relation("DeviceMovementtoCart")
+  devicemovementfromcart DeviceMovement[] @relation("DeviceMovementfromCart")
+  maintenancecart        Maintenance[]    @relation("Maintenancecart")
+  roomId                 String?
+  room                   Room?            @relation("DeviceCartroom", fields: [organizationId, roomId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  typeId                 String
+  type                   ResourceType     @relation("DeviceCarttype", fields: [organizationId, typeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  code                   String
+  description            String?
+  notes                  String?
+  capacity               Int
+  status                 DeviceStatus     @default(AVAILABLE)
+  id                     String           @id @default(cuid())
+  createdAt              DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime         @updatedAt @db.Timestamptz(3)
+  name                   String
+  organizationId         String
+  organization           Organization     @relation(fields: [organizationId], references: [id])
+  devicecart             Device[]         @relation("Devicecart")
+  bookingitemcart        BookingItem[]    @relation("BookingItemcart")
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+  @@index([organizationId, roomId])
+  @@index([organizationId, typeId])
+}
+
+model Device {
+  deviceincidentdevice      DeviceIncident[]      @relation("DeviceIncidentdevice")
+  inventoryimportitemdevice InventoryImportItem[] @relation("InventoryImportItemdevice")
+  devicestatushistorydevice DeviceStatusHistory[] @relation("DeviceStatusHistorydevice")
+  devicemovementdevice      DeviceMovement[]      @relation("DeviceMovementdevice")
+  roomId                    String?
+  room                      Room?                 @relation("Deviceroom", fields: [organizationId, roomId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  name                      String
+  description               String?
+  acquiredOn                DateTime?             @db.Date
+  acquisitionValue          Decimal?              @db.Decimal(14, 2)
+  notes                     String?
+  id                        String                @id @default(cuid())
+  createdAt                 DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime              @updatedAt @db.Timestamptz(3)
+  code                      String
+  asset                     String?
+  serial                    String?
+  manufacturer              String?
+  model                     String?
+  location                  String?
+  condition                 Conservation?
+  status                    DeviceStatus          @default(AVAILABLE)
+  organizationId            String
+  organization              Organization          @relation(fields: [organizationId], references: [id])
+  typeId                    String
+  type                      ResourceType          @relation("Devicetype", fields: [organizationId, typeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  cartId                    String?
+  cart                      DeviceCart?           @relation("Devicecart", fields: [organizationId, cartId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deviceusagedevice         DeviceUsage[]         @relation("DeviceUsagedevice")
+  maintenancedevice         Maintenance[]         @relation("Maintenancedevice")
+
+  @@unique([organizationId, asset])
+  @@unique([organizationId, serial])
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, roomId])
+  @@index([organizationId, status])
+  @@index([organizationId, typeId])
+  @@index([organizationId, cartId])
+}
+
+model Building {
+  code           String
+  description    String?
+  active         Boolean      @default(true)
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  name           String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  roombuilding   Room[]       @relation("Roombuilding")
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+}
+
+model Room {
+  devicemovementtoroom   DeviceMovement[]  @relation("DeviceMovementtoRoom")
+  devicemovementfromroom DeviceMovement[]  @relation("DeviceMovementfromRoom")
+  reservablespaceroom    ReservableSpace[] @relation("ReservableSpaceroom")
+  code                   String
+  kind                   String            @default("Sala")
+  capacity               Int               @default(0)
+  floor                  String?
+  description            String?
+  active                 Boolean           @default(true)
+  deviceroom             Device[]          @relation("Deviceroom")
+  devicecartroom         DeviceCart[]      @relation("DeviceCartroom")
+  id                     String            @id @default(cuid())
+  createdAt              DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @db.Timestamptz(3)
+  name                   String
+  organizationId         String
+  organization           Organization      @relation(fields: [organizationId], references: [id])
+  buildingId             String
+  building               Building          @relation("Roombuilding", fields: [organizationId, buildingId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  bookingroom            Booking[]         @relation("Bookingroom")
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, buildingId, name])
+  @@unique([organizationId, id])
+  @@index([organizationId, buildingId])
+}
+
+model Schedule {
+  id              String       @id @default(cuid())
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  shift           String
+  startMinute     Int
+  durationMinutes Int
+  weekday         Int
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  bookingschedule Booking[]    @relation("Bookingschedule")
+
+  @@unique([organizationId, id])
+}
+
+model ClosedDay {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  date           DateTime     @db.Date
+  reason         String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, date])
+  @@unique([organizationId, id])
+}
+
+model Booking {
+  id                 String                 @id @default(cuid())
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime               @updatedAt @db.Timestamptz(3)
+  start              DateTime               @db.Timestamptz(3)
+  end                DateTime               @db.Timestamptz(3)
+  status             BookingStatus          @default(PENDING)
+  subject            String
+  purpose            String
+  notes              String?
+  organizationId     String
+  organization       Organization           @relation(fields: [organizationId], references: [id])
+  teacherId          String
+  teacher            OrganizationMembership @relation("Bookingteacher", fields: [organizationId, teacherId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  roomId             String
+  room               Room                   @relation("Bookingroom", fields: [organizationId, roomId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  scheduleId         String
+  schedule           Schedule               @relation("Bookingschedule", fields: [organizationId, scheduleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  bookingitembooking BookingItem[]          @relation("BookingItembooking")
+
+  @@unique([organizationId, id])
+  @@index([organizationId, start, end])
+  @@index([organizationId, teacherId, start])
+  @@index([organizationId, teacherId])
+  @@index([organizationId, roomId])
+  @@index([organizationId, scheduleId])
+}
+
+model BookingItem {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  quantity       Int
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  bookingId      String
+  booking        Booking      @relation("BookingItembooking", fields: [organizationId, bookingId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  typeId         String
+  type           ResourceType @relation("BookingItemtype", fields: [organizationId, typeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  cartId         String?
+  cart           DeviceCart?  @relation("BookingItemcart", fields: [organizationId, cartId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  checkoutitem   Checkout[]   @relation("Checkoutitem")
+
+  @@unique([organizationId, bookingId, typeId])
+  @@unique([organizationId, id])
+  @@index([organizationId, bookingId])
+  @@index([organizationId, typeId])
+  @@index([organizationId, cartId])
+}
+
+model Checkout {
+  id                  String                  @id @default(cuid())
+  createdAt           DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                @updatedAt @db.Timestamptz(3)
+  deliveredAt         DateTime                @db.Timestamptz(3)
+  returnedAt          DateTime?               @db.Timestamptz(3)
+  delivered           Int
+  returned            Int?
+  incident            String?
+  damage              String?
+  organizationId      String
+  organization        Organization            @relation(fields: [organizationId], references: [id])
+  itemId              String
+  item                BookingItem             @relation("Checkoutitem", fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  senderId            String
+  sender              OrganizationMembership  @relation("Checkoutsender", fields: [organizationId, senderId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  receiverId          String?
+  receiver            OrganizationMembership? @relation("Checkoutreceiver", fields: [organizationId, receiverId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deviceusagecheckout DeviceUsage[]           @relation("DeviceUsagecheckout")
+
+  @@unique([organizationId, id])
+  @@index([organizationId, itemId])
+  @@index([organizationId, senderId])
+  @@index([organizationId, receiverId])
+}
+
+model DeviceUsage {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  checkoutId     String
+  checkout       Checkout     @relation("DeviceUsagecheckout", fields: [organizationId, checkoutId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deviceId       String
+  device         Device       @relation("DeviceUsagedevice", fields: [organizationId, deviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, checkoutId, deviceId])
+  @@unique([organizationId, id])
+  @@index([organizationId, checkoutId])
+  @@index([organizationId, deviceId])
+}
+
+model Maintenance {
+  cartId         String?
+  cart           DeviceCart?             @relation("Maintenancecart", fields: [organizationId, cartId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  assigneeId     String?
+  assignee       OrganizationMembership? @relation("Maintenanceassignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind           MaintenanceKind         @default(CORRECTIVE)
+  status         MaintenanceStatus       @default(OPEN)
+  blocking       Boolean                 @default(true)
+  title          String
+  plannedStartAt DateTime?               @db.Timestamptz(3)
+  dueAt          DateTime?               @db.Timestamptz(3)
+  startedAt      DateTime?               @db.Timestamptz(3)
+  provider       String?
+  cost           Decimal?                @db.Decimal(14, 2)
+  solution       String?
+  notes          String?
+  id             String                  @id @default(cuid())
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(3)
+  reason         String
+  finishedAt     DateTime?               @db.Timestamptz(3)
+  organizationId String
+  organization   Organization            @relation(fields: [organizationId], references: [id])
+  deviceId       String
+  device         Device                  @relation("Maintenancedevice", fields: [organizationId, deviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, cartId])
+  @@index([organizationId, assigneeId])
+  @@index([organizationId, status, dueAt])
+  @@index([organizationId, deviceId])
+}
+
+model Notification {
+  id             String                 @id @default(cuid())
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  message        String
+  readAt         DateTime?              @db.Timestamptz(3)
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id])
+  recipientId    String
+  recipient      OrganizationMembership @relation("Notificationrecipient", fields: [organizationId, recipientId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, recipientId])
+}
+
+model AuditLog {
+  id             String                  @id @default(cuid())
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(3)
+  actorUserId    String?
+  actorUser      User?                   @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  targetId       String?
+  before         Json?
+  after          Json?
+  result         String                  @default("SUCCESS")
+  action         String
+  target         String
+  organizationId String?
+  organization   Organization?           @relation(fields: [organizationId], references: [id])
+  actorId        String?
+  actor          OrganizationMembership? @relation("AuditLogactor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([createdAt])
+  @@index([actorUserId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, actorId])
+}
+
+model RateLimit {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  key       String   @unique
+  count     Int
+  expires   DateTime
+}
+
+model OrganizationDomain {
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  id             String       @id @default(cuid())
+  domain         String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, domain])
+  @@index([domain])
+}
+
+model GlobalSettings {
+  createdAt                DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime @updatedAt @db.Timestamptz(3)
+  id                       String   @id @default("global")
+  defaultTimezone          String
+  defaultAdvanceDays       Int
+  defaultCancelMinutes     Int
+  defaultSimultaneousLimit Int
+}
+
+model Invitation {
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  id             String                 @id @default(cuid())
+  membershipId   String                 @unique
+  organizationId String
+  membership     OrganizationMembership @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Restrict)
+  sentAt         DateTime?              @db.Timestamptz(3)
+  acceptedAt     DateTime?              @db.Timestamptz(3)
+
+  @@unique([organizationId, membershipId])
+}
+
+model AuthSession {
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RoleDefinition {
+  createdAt   DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime                 @updatedAt @db.Timestamptz(3)
+  key         Role                     @id
+  grants      RolePermission[]
+  memberships OrganizationMembership[]
+}
+
+model Permission {
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @db.Timestamptz(3)
+  key       String           @id
+  grants    RolePermission[]
+}
+
+model RolePermission {
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(3)
+  role       Role
+  permission String
+  definition RoleDefinition @relation(fields: [role], references: [key])
+  capability Permission     @relation(fields: [permission], references: [key])
+
+  @@id([role, permission])
+  @@index([permission])
+}
+
+model ReservableSpace {
+  typeId         String
+  type           ResourceType @relation("ReservableSpacetype", fields: [organizationId, typeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  roomId         String
+  room           Room         @relation("ReservableSpaceroom", fields: [organizationId, roomId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  active         Boolean      @default(true)
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, roomId])
+  @@unique([organizationId, id])
+  @@index([organizationId, typeId])
+  @@index([organizationId, roomId])
+  @@index([organizationId, createdAt])
+}
+
+model DeviceMovement {
+  toCartId       String?
+  toCart         DeviceCart?            @relation("DeviceMovementtoCart", fields: [organizationId, toCartId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromCartId     String?
+  fromCart       DeviceCart?            @relation("DeviceMovementfromCart", fields: [organizationId, fromCartId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  toRoomId       String?
+  toRoom         Room?                  @relation("DeviceMovementtoRoom", fields: [organizationId, toRoomId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromRoomId     String?
+  fromRoom       Room?                  @relation("DeviceMovementfromRoom", fields: [organizationId, fromRoomId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorId        String
+  actor          OrganizationMembership @relation("DeviceMovementactor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deviceId       String
+  device         Device                 @relation("DeviceMovementdevice", fields: [organizationId, deviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromLocation   String?
+  toLocation     String?
+  reason         String
+  id             String                 @id @default(cuid())
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
+  @@index([organizationId, toCartId])
+  @@index([organizationId, fromCartId])
+  @@index([organizationId, toRoomId])
+  @@index([organizationId, fromRoomId])
+  @@index([organizationId, actorId])
+  @@index([organizationId, deviceId])
+  @@index([organizationId, createdAt])
+}
+
+model DeviceStatusHistory {
+  actorId        String
+  actor          OrganizationMembership @relation("DeviceStatusHistoryactor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deviceId       String
+  device         Device                 @relation("DeviceStatusHistorydevice", fields: [organizationId, deviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  previous       DeviceStatus?
+  status         DeviceStatus
+  reason         String
+  id             String                 @id @default(cuid())
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
+  @@index([organizationId, actorId])
+  @@index([organizationId, deviceId])
+  @@index([organizationId, createdAt])
+}
+
+model InventoryImport {
+  items          InventoryImportItem[]  @relation("InventoryImportItemimport")
+  actorId        String
+  actor          OrganizationMembership @relation("InventoryImportactor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  format         String
+  status         String
+  id             String                 @id @default(cuid())
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
+  @@index([organizationId, actorId])
+  @@index([organizationId, createdAt])
+}
+
+model InventoryImportItem {
+  deviceId       String?
+  device         Device?         @relation("InventoryImportItemdevice", fields: [organizationId, deviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  importId       String
+  import         InventoryImport @relation("InventoryImportItemimport", fields: [organizationId, importId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  line           Int
+  data           Json
+  error          String?
+  id             String          @id @default(cuid())
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, importId, line])
+  @@unique([organizationId, id])
+  @@index([organizationId, deviceId])
+  @@index([organizationId, importId])
+  @@index([organizationId, createdAt])
+}
+
+model DeviceIncident {
+  actorId        String
+  actor          OrganizationMembership @relation("DeviceIncidentactor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  deviceId       String
+  device         Device                 @relation("DeviceIncidentdevice", fields: [organizationId, deviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  description    String
+  id             String                 @id @default(cuid())
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, id])
+  @@index([organizationId, actorId])
+  @@index([organizationId, deviceId])
+  @@index([organizationId, createdAt])
+}
